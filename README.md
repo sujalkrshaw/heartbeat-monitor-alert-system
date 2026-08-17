@@ -1,439 +1,1156 @@
-# ❤️ Heartbeat Monitor with Alert System
+# 🚀 Heartbeat Monitor & Alert Embedded System
 
-> **Arduino-based Embedded Systems prototype for heartbeat/BPM monitoring, display, and threshold-based alerts.**
+> 🫀 A modular Arduino UNO embedded-system prototype that simulates heartbeat monitoring, converts analog input into BPM, classifies system states, and provides real-time visual, audible, display, and serial alerts.
 
-## ⚠️ Educational & Medical Disclaimer
-
-This project is an **educational embedded-systems prototype**, not a medical diagnostic device. Hobby-grade pulse sensors can produce approximate readings and are sensitive to placement, motion, ambient noise, and signal quality. Do **not** use this project or its thresholds for medical decisions.
+![Platform](https://img.shields.io/badge/Platform-Arduino%20UNO-blue)
+![Language](https://img.shields.io/badge/Language-C%2FC%2B%2B-orange)
+![Framework](https://img.shields.io/badge/Framework-Arduino-green)
+![Simulation](https://img.shields.io/badge/Simulation-Wokwi-brightgreen)
+![Interface](https://img.shields.io/badge/Interface-I2C-purple)
+![Status](https://img.shields.io/badge/Status-Educational%20Prototype-yellow)
+![License](https://img.shields.io/badge/License-MIT-yellow)
 
 ---
 
-## 1. Project Overview
+# 📌 Project Overview
 
-The system acquires a pulse signal, detects heartbeat events, calculates beats per minute (BPM), compares the result against configurable demonstration thresholds, and drives a display plus LED/buzzer status indicators.
+The **Heartbeat Monitor & Alert Embedded System** is a modular embedded-systems prototype designed to demonstrate real-time analog input processing, BPM calculation, state-machine control, peripheral interfacing, and alert generation using an **Arduino UNO**.
 
-### Signal workflow
-
-```text
-Pulse Sensor / Simulated Beat Source
-              ↓
-       Signal Acquisition
-              ↓
-     Filtering / Baseline
-              ↓
-       Peak Detection
-              ↓
-     Beat-to-Beat Interval
-              ↓
-       BPM = 60000 / Δt
-              ↓
-       Moving Average
-              ↓
-       Threshold Logic
-       ↙       ↓       ↘
-     LOW    NORMAL     HIGH
-      ↓        ↓         ↓
-   Red +    Green +    Red +
-   Buzzer   Buzzer OFF  Buzzer
-```
-
-## 2. Engineering Objectives
-
-- Real-time sensor acquisition
-- Analog signal processing basics
-- Heartbeat peak detection
-- Inter-beat interval measurement
-- BPM calculation
-- Moving-average smoothing
-- Threshold-based embedded decision logic
-- LCD interfacing
-- GPIO control for LEDs and buzzer
-- Serial debugging
-- Hardware/simulation separation
-- Reproducible testing and GitHub documentation
-
-## 3. Recommended Student Build
-
-**Primary hardware:** Arduino UNO + hobby pulse sensor + 16x2 LCD + buzzer + green/red LEDs.
-
-**Virtual build:** Wokwi + Arduino UNO + potentiometer as a controllable simulated BPM source.
-
-Wokwi supports Arduino UNO, analog inputs, LCD1602, potentiometers, LEDs, resistors, and buzzers. Its analog simulation is intentionally limited, so this repository uses a software-generated heartbeat source for the virtual BPM demonstration rather than pretending that a potentiometer is a physical pulse waveform. 
-
-## 4. Hardware Options
-
-| Option | Hardware | Difficulty | Output | Hardware required? |
-|---|---|---:|---|---|
-| Easy | UNO + Pulse Sensor + Serial + LED/Buzzer | Beginner | Serial BPM + alert | Yes |
-| Recommended | UNO + Pulse Sensor + LCD + LEDs + Buzzer | Beginner/Intermediate | BPM + status + alerts | Yes |
-| Advanced | ESP32 + MAX30102 + OLED + Wi-Fi/BLE + logging | Intermediate/Advanced | Local + connected monitoring | Yes |
-
-## 5. Components
-
-| Component | Purpose |
-|---|---|
-| Arduino UNO | Sensor acquisition and control logic |
-| Pulse Sensor | Hobby-grade pulse waveform input |
-| 16x2 LCD | BPM/status display |
-| Green LED | Normal status |
-| Red LED | Alert status |
-| Buzzer | Audible alert |
-| 220 Ω resistors | LED current limiting |
-| Breadboard | Prototyping |
-| Jumper wires | Connections |
-| USB/power supply | System power |
-
-## 6. Pin Mapping — Recommended Hardware
-
-### Pulse sensor
-
-| Pulse Sensor | Arduino UNO |
-|---|---|
-| VCC | 5V or sensor-rated supply |
-| GND | GND |
-| SIGNAL | A0 |
-
-> Follow the voltage requirements of the exact pulse sensor module you own.
-
-### LCD 16x2 — 4-bit mode
-
-| LCD | Arduino |
-|---|---|
-| VSS | GND |
-| VDD | 5V |
-| RW | GND |
-| RS | D12 |
-| E | D11 |
-| D4 | D10 |
-| D5 | D9 |
-| D6 | D5 |
-| D7 | D4 |
-| A | 5V |
-| K | GND |
-
-For a physical LCD, use the module's recommended contrast connection/potentiometer if required.
-
-### LEDs and buzzer
-
-| Device | Arduino |
-|---|---|
-| Green LED anode | D6 through 220 Ω |
-| Green LED cathode | GND |
-| Red LED anode | D7 through 220 Ω |
-| Red LED cathode | GND |
-| Buzzer + | D8 |
-| Buzzer − | GND |
-
-## 7. Architecture
-
-### Inputs
-
-- Pulse sensor analog signal
-- Optional future reset/control input
-- Optional future configurable thresholds
-
-### Processing
-
-1. Sample analog signal.
-2. Apply a simple low-pass filter.
-3. Track a slowly changing baseline.
-4. Calculate the AC component.
-5. Detect rising threshold crossings.
-6. Reject beats inside a refractory interval.
-7. Calculate beat-to-beat interval.
-8. Convert interval to BPM.
-9. Average recent intervals.
-10. Compare BPM against demonstration thresholds.
-
-### Outputs
-
-- BPM
-- Status: WAIT / NORMAL / LOW / HIGH
-- LCD
-- Green LED
-- Red LED
-- Buzzer
-- Serial Monitor
-
-## 8. BPM Calculation
+🫀 Instead of using a physical pulse sensor, the prototype uses a potentiometer connected to the Arduino ADC to generate a controllable simulated BPM value between approximately:
 
 ```text
-BPM = 60,000 / beat_interval_ms
+40 - 140 BPM
 ```
 
-Examples:
+The firmware processes the simulated BPM and classifies the system into:
 
 ```text
-1000 ms → 60 BPM
-750 ms  → 80 BPM
-600 ms  → 100 BPM
+LOW ALERT
+NORMAL
+HIGH ALERT
 ```
 
-A moving average over several beat intervals reduces jitter caused by individual noisy measurements.
+The current state is simultaneously communicated through:
 
-## 9. Alert Logic
+* 🖥️ 16x2 I2C LCD
+* 📟 SSD1306 I2C OLED
+* 🟢 Green LED
+* 🔴 Red LED
+* 🔔 Buzzer
+* 🖥️ Serial diagnostics
 
-For this educational prototype:
+### 🔧 Engineering Focus
 
-| BPM condition | LCD | Green | Red | Buzzer |
-|---|---|---|---|---|
-| Below 50 | LOW | OFF | ON | ON |
-| 50–100 | NORMAL | ON | OFF | OFF |
-| Above 100 | HIGH | OFF | ON | ON |
-| No detected pulse | WAIT | OFF | OFF | OFF |
+Unlike a basic Arduino demonstration, this project focuses on:
 
-**These thresholds are demonstration values only.** Actual heart-rate interpretation depends on age, activity, health status, medication, measurement conditions, and other context.
+* 🧩 Modular C/C++ firmware architecture
+* 🔄 State-machine based decision logic
+* ⏱️ Non-blocking timing using `millis()`
+* 📡 I2C peripheral integration
+* 📊 ADC-based input processing
+* 🧪 Boundary-condition testing
+* 🐛 Serial diagnostics and debugging
+* 🖥️ Wokwi simulation
+* 📁 Reproducible test data
+* 🔌 Hardware/software separation for future sensor integration
 
-## 10. Source Code
+### 🧠 Skills Demonstrated
 
-### Real hardware
+**Embedded Systems • Firmware Development • C/C++ • Arduino • Electronics • I2C • ADC • GPIO • State Machines • Debugging • Testing • Git/GitHub**
 
-`arduino_code/heartbeat_monitor_real.ino`
+---
 
-This version reads the analog pulse sensor, performs filtering/baseline tracking, detects threshold crossings, calculates BPM, updates the LCD, and drives alerts.
+# 🎯 Problem Statement
 
-### Wokwi simulation
+## ❗ Problem
 
-`simulation/heartbeat_monitor_wokwi.ino`
+Embedded monitoring systems must continuously acquire input data, process that data, determine the current operating condition, and provide an appropriate response without blocking the system.
 
-The Wokwi version uses a potentiometer as a **simulation control**. Turning the knob selects a target BPM range. The firmware generates beat events at that rate and exercises the BPM calculation, display, and alert logic.
+A heartbeat-monitoring concept is a useful example because it combines:
 
-This distinction is intentional: Wokwi has limited analog simulation, so the virtual setup demonstrates the embedded processing and output behavior without claiming to be a physical pulse-sensor model.
+* Sensor acquisition
+* Timing
+* Signal interpretation
+* State classification
+* Display handling
+* Alert generation
 
-## 11. Wokwi Setup
+## 💡 Why It Matters
 
-1. Open Wokwi.
-2. Create an Arduino UNO project.
-3. Add the components represented in `simulation/diagram.json`.
-4. Paste `simulation/heartbeat_monitor_wokwi.ino` into the sketch.
-5. Run the simulation.
-6. Open Serial Monitor.
-7. Turn the potentiometer.
-8. Observe the simulated BPM.
-9. Move toward a low BPM region.
-10. Move toward a high BPM region.
-11. Verify LED and buzzer behavior.
+This type of architecture is applicable to many embedded systems where a controller must react to changing sensor data in real time.
 
-### Suggested demonstrations
-
-- Around 60–90 BPM → NORMAL
-- Below 50 BPM → LOW
-- Above 100 BPM → HIGH
-
-## 12. Expected Serial Output
+The engineering challenge is not only reading a sensor, but also creating a reliable software flow:
 
 ```text
-sim_target_bpm=82.4, measured_bpm=82.5, interval_ms=728, status=NORMAL
-sim_target_bpm=43.2, measured_bpm=43.3, interval_ms=1388, status=LOW
-sim_target_bpm=124.7, measured_bpm=124.6, interval_ms=481, status=HIGH
+Input → Processing → Decision → Output → Monitoring
 ```
 
-## 13. Testing Strategy
+## ⚠️ Existing Limitation
 
-| Test | Input condition | Expected result | Pass criteria |
-|---|---|---|---|
-| Startup | Power/reset | Ready message | LCD initializes |
-| No pulse | No valid beat | WAIT | No alarm |
-| Normal | Simulated 60–100 BPM | NORMAL | Green ON |
-| Low | <50 BPM | LOW | Red + buzzer |
-| High | >100 BPM | HIGH | Red + buzzer |
-| Noise | Rapid false transitions | Limited false beats | Refractory logic rejects close peaks |
-| Disconnect | Sensor unavailable | WAIT/no stable BPM | No misleading stable result |
-| Display | Valid BPM | BPM + status | Refreshes correctly |
-| Serial | Running system | Debug values | Raw/processed data visible |
-| Reset | MCU reset | Clean startup | Outputs return to safe state |
+A basic microcontroller project often places all logic inside a single large `loop()` function.
 
-## 14. Common Failure Modes
+This can make the firmware:
 
-### BPM jumps randomly
+* Difficult to maintain
+* Difficult to test
+* Difficult to debug
+* Difficult to extend
+* Tightly coupled to hardware
 
-Possible causes:
-- Finger movement
-- Poor sensor contact
-- Ambient light/noise
-- Threshold too low
-- Sensor saturation
+## ✅ Proposed Solution
 
-Mitigations:
-- Keep finger steady.
-- Adjust sensor placement.
-- Increase detection threshold.
-- Improve filtering.
-- Reject implausibly short intervals.
-
-### BPM stays at zero
-
-Check:
-- VCC/GND
-- Signal-to-A0 connection
-- Sensor output level
-- Serial raw signal
-- Finger placement
-- Sensor-specific library/module requirements
-
-### LCD is blank
-
-Check:
-- RS/E/D4–D7 mapping
-- Power and ground
-- Contrast
-- `lcd.begin(16, 2)`
-
-## 15. Folder Structure
+This project separates the firmware into functional modules for:
 
 ```text
-Heartbeat-Monitor-Alert-Embedded-System/
-├── arduino_code/
-│   └── heartbeat_monitor_real.ino
-├── simulation/
-│   ├── heartbeat_monitor_wokwi.ino
-│   ├── diagram.json
-│   └── wokwi.toml
-├── circuit_diagram/
-│   └── wiring.md
-├── data/
-├── outputs/
-├── screenshots/
-├── reports/
-├── docs/
-│   ├── testing.md
-│   ├── interview_questions.md
-│   └── development_log.md
-├── src/
-├── README.md
-└── .gitignore
+Input
+   ↓
+BPM Processing
+   ↓
+State Machine
+   ↓
+Alerts / Displays / Diagnostics
 ```
 
-## 16. Development Proof Plan
+The modular design makes it easier to replace the simulated potentiometer input with a real pulse sensor in a future version.
 
-| Day | Work | Commit message | Proof |
-|---|---|---|---|
-| 1 | Architecture/components | `docs: define system architecture` | Block diagram |
-| 2 | Pulse sensor | `feat: add pulse sensor acquisition` | Raw signal |
-| 3 | Detection | `feat: implement heartbeat detection` | Beat events |
-| 4 | BPM | `feat: calculate and smooth bpm` | BPM serial log |
-| 5 | LCD | `feat: add lcd status display` | LCD photo |
-| 6 | Alerts | `feat: add threshold alert logic` | LEDs/buzzer |
-| 7 | Simulation/testing | `test: add simulation scenarios` | Wokwi screenshots |
-| 8 | Documentation | `docs: complete project documentation` | README preview |
+---
 
-## 17. Screenshot Checklist
+# 💡 Objectives
 
-Capture these for GitHub:
+The primary objectives are:
 
-- [ ] Hardware/circuit wiring
-- [ ] Full Wokwi circuit
-- [ ] Raw signal/debug output
-- [ ] Normal BPM
-- [ ] LOW alert
-- [ ] HIGH alert
-- [ ] Green LED state
-- [ ] Red LED state
-- [ ] Buzzer state
-- [ ] LCD output
-- [ ] Serial Monitor
-- [ ] Source code
-- [ ] Repository structure
-- [ ] README preview
-- [ ] Test results
+1. 📥 Read an analog input using the Arduino UNO ADC.
+2. 📊 Convert the ADC value into a simulated BPM range.
+3. ❤️ Generate and measure simulated heartbeat intervals.
+4. 🧠 Classify BPM into LOW, NORMAL, and HIGH states.
+5. 🚨 Control LEDs and a buzzer according to system state.
+6. 🖥️ Display system information on LCD and OLED peripherals.
+7. ⏱️ Implement non-blocking timing using `millis()`.
+8. 🐛 Provide serial diagnostics for debugging and verification.
+9. 🧪 Validate the design using Wokwi simulation.
+10. 🧩 Maintain a modular firmware architecture suitable for future expansion.
 
-## 18. GitHub Commands
+---
+
+# 👥 Target Users / Use Cases
+
+This project is primarily intended for:
+
+* 🎓 Embedded-systems students
+* 💻 Firmware-development learners
+* 🔌 Electronics engineers
+* 🛠️ Arduino developers
+* 👨‍💼 Embedded-software recruiters reviewing portfolio projects
+* 🧑‍💻 Developers learning hardware/software integration
+* 🧪 Educational embedded-system laboratories
+
+Potential engineering use cases include:
+
+* Sensor processing
+* State-machine control
+* Embedded alert systems
+* Real-time monitoring concepts
+* Human-machine interfaces
+
+---
+
+# 🏗️ System Architecture
+
+```text
+                 [POTENTIOMETER]
+                  Simulated BPM
+                       Input
+                         │
+                         │ Analog
+                         ▼
+                 [ARDUINO UNO ADC]
+                         │
+                         ▼
+                   [INPUT MODULE]
+                         │
+                         ▼
+                    [BPM ENGINE]
+                         │
+                         ▼
+                   [STATE MACHINE]
+                         │
+              ┌──────────┼──────────┐
+              │          │          │
+              ▼          ▼          ▼
+         [DISPLAY]    [ALERTS] [DIAGNOSTICS]
+              │          │          │
+          ┌───┴───┐   ┌──┼───┐      │
+          ▼       ▼   ▼  ▼   ▼      ▼
+         LCD     OLED Green Red   Serial
+                       LED  LED
+                            │
+                          Buzzer
+```
+
+## Major Components
+
+| Component      | Purpose                                        |
+| -------------- | ---------------------------------------------- |
+| Arduino UNO    | Main microcontroller                           |
+| Potentiometer  | Simulated analog heartbeat input               |
+| BPM Engine     | Converts input and calculates heartbeat timing |
+| State Machine  | Determines system operating state              |
+| 16x2 I2C LCD   | Compact status display                         |
+| SSD1306 OLED   | Detailed status display                        |
+| Green LED      | Indicates NORMAL state                         |
+| Red LED        | Indicates ALERT state                          |
+| Buzzer         | Provides audible alert                         |
+| Serial Monitor | Firmware diagnostics                           |
+
+---
+
+# 🔄 System Workflow
+
+```text
+Power ON
+   ↓
+Initialize Hardware
+   ↓
+Read Potentiometer
+   ↓
+ADC Sampling
+   ↓
+ADC → BPM Conversion
+   ↓
+Calculate Beat Interval
+   ↓
+Generate Simulated Beat
+   ↓
+Calculate Measured BPM
+   ↓
+Classify System State
+   ↓
+Update Outputs
+   ├── Green LED
+   ├── Red LED
+   └── Buzzer
+   ↓
+Update Displays
+   ├── LCD
+   └── OLED
+   ↓
+Serial Diagnostics
+   ↓
+Repeat
+```
+
+### Processing Sequence
+
+1. Arduino initializes GPIO, Serial, I2C, LCD, OLED, and firmware modules.
+2. Potentiometer voltage is sampled through ADC channel A0.
+3. The 10-bit ADC value is converted into a simulated BPM.
+4. BPM is constrained to approximately 40–140 BPM.
+5. A heartbeat interval is calculated from the BPM.
+6. Simulated heartbeat events are generated using non-blocking timing.
+7. Measured BPM is calculated from the simulated interval.
+8. The state machine classifies the BPM.
+9. LEDs and buzzer are updated according to the current state.
+10. LCD and OLED displays are updated.
+11. Serial diagnostics report system information.
+12. The process repeats continuously.
+
+---
+
+# 🔧 Hardware
+
+| Component     | Specification            | Purpose             |
+| ------------- | ------------------------ | ------------------- |
+| Arduino UNO   | ATmega328P, 10-bit ADC   | Main controller     |
+| Potentiometer | Analog variable resistor | Simulated BPM input |
+| LCD           | 16x2 I2C, `0x27`         | Status display      |
+| OLED          | SSD1306 I2C, `0x3C`      | Detailed display    |
+| Green LED     | 5 mm + 220 Ω resistor    | NORMAL indicator    |
+| Red LED       | 5 mm + 220 Ω resistor    | ALERT indicator     |
+| Buzzer        | 5 V simulation buzzer    | Audible alert       |
+
+---
+
+# 🔌 Pin Configuration
+
+| Device        | Pin      | Arduino GPIO      | Function         |
+| ------------- | -------- | ----------------- | ---------------- |
+| Potentiometer | SIG      | A0                | Analog BPM input |
+| Potentiometer | VCC      | 5V                | Power            |
+| Potentiometer | GND      | GND               | Ground           |
+| LCD           | SDA      | A4                | I2C data         |
+| LCD           | SCL      | A5                | I2C clock        |
+| OLED          | SDA      | A4                | I2C data         |
+| OLED          | SCL      | A5                | I2C clock        |
+| Green LED     | Anode    | D9 through 220 Ω  | Normal indicator |
+| Red LED       | Anode    | D10 through 220 Ω | Alert indicator  |
+| Buzzer        | Positive | D8                | Audible alert    |
+| LED/Buzzer    | GND      | GND               | Common ground    |
+
+> ⚡ **Electrical note:** Each LED is connected through a current-limiting resistor. GPIO current limits and power requirements should be verified before physical deployment.
+
+---
+
+# 📐 I2C Architecture
+
+The LCD and OLED share the Arduino UNO I2C bus.
+
+```text
+                    Arduino UNO
+                        │
+             ┌──────────┴──────────┐
+             │                     │
+        A4 / SDA               A5 / SCL
+             │                     │
+       ┌─────┴─────┐         ┌─────┴─────┐
+       │           │         │           │
+       ▼           ▼         ▼           ▼
+   LCD 0x27    OLED 0x3C   LCD 0x27   OLED 0x3C
+```
+
+An I2C scanner was used during development to verify both devices.
+
+Expected result:
+
+```text
+I2C device found at 0x27
+I2C device found at 0x3C
+
+Devices found: 2
+```
+
+---
+
+# 💻 Software Stack
+
+## Firmware
+
+* C
+* C++
+* Arduino Framework
+* Arduino UNO
+* Modular firmware architecture
+* `millis()` based non-blocking timing
+
+## Libraries
+
+* `Wire`
+* `LiquidCrystal_I2C`
+* `Adafruit GFX Library`
+* `Adafruit SSD1306`
+
+## Communication
+
+* I2C
+* UART / Serial
+
+> 📡 No wireless communication is currently implemented.
+
+## Cloud / Backend
+
+**Not applicable.**
+
+This is a standalone embedded prototype.
+
+## Visualization
+
+* 16x2 I2C LCD
+* SSD1306 OLED
+* Arduino Serial Monitor
+
+## Development Tools
+
+* Arduino IDE
+* Wokwi
+* Git
+* GitHub
+
+---
+
+# 🧠 Core Engineering Concepts
+
+This project demonstrates:
+
+* 🔌 Embedded Systems
+* ⚙️ Firmware Development
+* 💻 C/C++ Programming
+* 🎛️ ADC Acquisition
+* 🔧 GPIO Management
+* 📡 I2C Communication
+* 🖥️ UART/Serial Communication
+* LCD Interfacing
+* OLED Interfacing
+* 💡 LED Control
+* 🔔 Buzzer Control
+* 🧠 State Machine Design
+* 🔄 Event-Driven Processing
+* ⏱️ Non-Blocking Timing
+* 🧩 Modular Firmware Architecture
+* 🔗 Hardware/Software Integration
+* 🐛 Debugging
+* 🧪 Simulation
+* 📊 Test-Case Design
+* 📏 Boundary Testing
+* 📝 Technical Documentation
+* 🌐 Git/GitHub Version Control
+
+---
+
+# ⚙️ Key Features
+
+## Core Features
+
+* 🎛️ Potentiometer-based simulated BPM input
+* 📊 ADC-to-BPM conversion
+* ❤️ Simulated heartbeat timing
+* 📈 BPM calculation
+* 🚦 LOW/NORMAL/HIGH state classification
+* 🖥️ LCD status display
+* 📟 OLED status display
+* 🟢 LED status indication
+* 🔴 Alert indication
+* 🔔 Audible buzzer alerts
+* 🖥️ Serial diagnostics
+
+## Advanced Features
+
+* 🧩 Modular C/C++ firmware structure
+* 🧠 State-machine based control
+* ⏱️ Non-blocking timing using `millis()`
+* 📦 Separate input, BPM, display, alert, and diagnostic modules
+* 📡 I2C device verification
+* 🧪 Reproducible Wokwi simulation
+
+## Reliability Features
+
+* Input range constraints
+* Explicit state handling
+* Threshold boundary testing
+* Display initialization checking
+* Diagnostic logging
+* Hardware/application separation
+
+---
+
+# 🔐 Security Considerations
+
+This prototype does not communicate over a network and does not store user credentials or sensitive information.
+
+Therefore, traditional IoT security mechanisms such as:
+
+* Authentication
+* Authorization
+* TLS
+* API keys
+* MQTT credentials
+* Cloud access control
+
+are not applicable to the current standalone implementation.
+
+## Security Limitations
+
+The current prototype does not implement:
+
+* Secure boot
+* Firmware signing
+* Encrypted storage
+* Network authentication
+* Secure wireless communication
+
+These would become relevant if the system were extended with Wi-Fi/Bluetooth or cloud connectivity.
+
+---
+
+# 🧩 Design Decisions & Trade-offs
+
+## Decision 1 — Potentiometer Instead of Pulse Sensor
+
+**Chosen:** Potentiometer
+
+**Reason:**
+The potentiometer provides a deterministic and easily controllable analog input for testing different BPM conditions.
+
+**Alternative:**
+Real pulse sensor.
+
+**Trade-off:**
+The potentiometer makes software validation easier, but it does not represent an actual physiological heartbeat signal.
+
+---
+
+## Decision 2 — Arduino UNO
+
+**Chosen:** Arduino UNO / ATmega328P
+
+**Reason:**
+
+* Accessible ADC
+* Sufficient GPIO
+* I2C support
+* Simple development environment
+* Strong educational ecosystem
+
+**Alternative:**
+
+* ESP32
+* STM32
+* RP2040
+
+**Trade-off:**
+The UNO has limited RAM, flash, processing power, and connectivity compared with modern MCUs.
+
+---
+
+## Decision 3 — I2C Displays
+
+**Chosen:** I2C LCD + I2C OLED
+
+**Reason:**
+Both displays can share the same two-wire I2C bus using different addresses.
+
+```text
+LCD  = 0x27
+OLED = 0x3C
+```
+
+**Trade-off:**
+I2C reduces GPIO usage but introduces bus, device-address, and communication dependencies.
+
+---
+
+## Decision 4 — `millis()` Timing
+
+**Chosen:** Non-blocking `millis()` based timing.
+
+**Reason:**
+The system must handle multiple activities concurrently.
+
+**Alternative:**
+Long `delay()` calls.
+
+**Trade-off:**
+`millis()` based scheduling requires more careful state and timestamp management but produces a more responsive firmware architecture.
+
+---
+
+# 🧪 Testing & Validation
+
+Testing was performed primarily using the **Wokwi simulation environment**.
+
+Testing verified:
+
+* ADC response
+* BPM mapping
+* Heartbeat interval calculation
+* I2C device detection
+* LCD operation
+* OLED operation
+* LED state transitions
+* Buzzer behavior
+* Serial diagnostics
+* BPM threshold boundaries
+* State-machine transitions
+
+## Test Cases
+
+| Test                | Expected Result | Actual Result          | Status |
+| ------------------- | --------------- | ---------------------- | ------ |
+| ADC = 0             | Set BPM ≈ 40    | BPM ≈ 40               | ✅      |
+| ADC = 1023          | Set BPM ≈ 140   | BPM ≈ 140              | ✅      |
+| BPM = 49            | LOW ALERT       | LOW ALERT              | ✅      |
+| BPM = 50            | NORMAL          | NORMAL                 | ✅      |
+| BPM = 100           | NORMAL          | NORMAL                 | ✅      |
+| BPM = 101           | HIGH ALERT      | HIGH ALERT             | ✅      |
+| BPM = 75            | Green LED ON    | Green LED ON           | ✅      |
+| BPM > 100           | Red LED ON      | Red LED ON             | ✅      |
+| I2C scan            | 0x27, 0x3C      | 0x27, 0x3C             | ✅      |
+| OLED initialization | OLED detected   | Verified in simulation | ✅      |
+
+---
+
+# 📊 Performance / Results
+
+The following values are based on the Wokwi simulation and firmware behavior.
+
+| Metric              | Result      | Measurement Method     |
+| ------------------- | ----------- | ---------------------- |
+| ADC resolution      | 10-bit      | Arduino UNO ADC        |
+| ADC range           | 0–1023      | `analogRead(A0)`       |
+| Simulated BPM range | ~40–140 BPM | ADC mapping            |
+| LCD I2C address     | 0x27        | I2C scanner            |
+| OLED I2C address    | 0x3C        | I2C scanner            |
+| 40 BPM interval     | 1500 ms     | 60000 / BPM            |
+| 60 BPM interval     | 1000 ms     | 60000 / BPM            |
+| 100 BPM interval    | 600 ms      | 60000 / BPM            |
+| 140 BPM interval    | ~428 ms     | 60000 / BPM            |
+| Serial baud rate    | 115200      | Firmware configuration |
+
+> 📊 These measurements describe the simulated educational system and are not measurements of human physiological performance.
+
+---
+
+# 🐛 Engineering Challenges & Solutions
+
+## Challenge 1 — Multiple I2C Devices
+
+### Problem
+
+Both the LCD and OLED needed to communicate with the Arduino using the same I2C pins.
+
+### Investigation
+
+An I2C scanner was used to identify the connected devices.
+
+### Root Cause
+
+The devices were initially treated as if they required separate communication pins.
+
+### Solution
+
+Both devices were placed on the same I2C bus using their unique addresses:
+
+```text
+LCD  -> 0x27
+OLED -> 0x3C
+```
+
+### Result
+
+Both displays can operate simultaneously using:
+
+```text
+A4 -> SDA
+A5 -> SCL
+```
+
+---
+
+## Challenge 2 — Non-Blocking Heartbeat Timing
+
+### Problem
+
+Using long `delay()` calls would prevent the system from updating displays, inputs, and alerts responsively.
+
+### Root Cause
+
+Blocking delays stop the main application loop.
+
+### Solution
+
+Heartbeat timing was implemented using `millis()` and elapsed-time comparisons.
+
+### Result
+
+The firmware can process multiple tasks without long blocking delays.
+
+---
+
+## Challenge 3 — BPM State Transitions
+
+### Problem
+
+The system needed to reliably distinguish LOW, NORMAL, and HIGH conditions.
+
+### Root Cause
+
+Boundary values can easily create off-by-one classification errors.
+
+### Solution
+
+Explicit boundary tests were performed:
+
+```text
+49 BPM  -> LOW ALERT
+50 BPM  -> NORMAL
+100 BPM -> NORMAL
+101 BPM -> HIGH ALERT
+```
+
+### Result
+
+The state transitions are deterministic and testable.
+
+---
+
+# 🧯 Failure Handling
+
+The current firmware provides handling for several classes of failure or abnormal conditions.
+
+## Invalid Input
+
+The ADC-to-BPM conversion is constrained to the configured BPM range.
+
+## Display Initialization
+
+Display initialization is checked during startup.
+
+Example diagnostic:
+
+```text
+OLED OK
+```
+
+or:
+
+```text
+ERROR: OLED initialization failed!
+```
+
+## I2C Verification
+
+An I2C scanner can verify expected devices:
+
+```text
+0x27 -> LCD
+0x3C -> OLED
+```
+
+## Future Sensor Failure
+
+The firmware architecture reserves a `SENSOR_ERROR` state for future integration with a real pulse sensor.
+
+> ⚠️ The current potentiometer simulation cannot detect physiological sensor-contact or pulse-signal failures because it is not a real pulse sensor.
+
+---
+
+# 📷 Hardware / Prototype
+
+## Circuit
+
+Add the Wokwi/circuit screenshot here:
+
+```text
+screenshots/circuit.png
+```
+
+```markdown
+![Circuit](screenshots/circuit.png)
+```
+
+## Normal State
+
+![Normal State](screenshots/normal_state.png)
+
+## Low Alert
+
+![Low Alert](screenshots/low_alert.png)
+
+## High Alert
+
+![High Alert](screenshots/high_alert.png)
+
+---
+
+# 🎥 Demonstration
+
+**Demo Video:**
+Add your Wokwi screen recording or video link here.
+
+The demonstration should cover:
+
+1. System startup
+2. I2C device detection
+3. Normal BPM operation
+4. Low BPM alert
+5. High BPM alert
+6. LCD/OLED updates
+7. LED behavior
+8. Buzzer behavior
+9. Serial diagnostics
+
+---
+
+# 🧪 Simulation
+
+## Simulation Platform
+
+**Wokwi**
+
+The simulation reproduces the embedded hardware environment using:
+
+* Arduino UNO
+* Potentiometer
+* 16x2 I2C LCD
+* SSD1306 OLED
+* Green LED
+* Red LED
+* Buzzer
+
+Simulation files are available in:
+
+```text
+simulation/
+```
+
+The main circuit definition is:
+
+```text
+diagram.json
+```
+
+---
+
+# 🚀 Installation & Setup
+
+## Prerequisites
+
+Install:
+
+* Arduino IDE
+* Git
+* GitHub account
+* Wokwi
+
+## Arduino Libraries
+
+Install:
+
+```text
+LiquidCrystal_I2C
+Adafruit GFX Library
+Adafruit SSD1306
+```
+
+`Wire` is included with the Arduino environment.
+
+---
+
+# 📥 Clone Repository
 
 ```bash
-git init
-git add .
-git commit -m "feat: initialize heartbeat monitoring prototype"
-git branch -M main
-git remote add origin https://github.com/YOUR_USERNAME/Heartbeat-Monitor-Alert-Embedded-System.git
-git push -u origin main
+git clone https://github.com/YOUR_USERNAME/heartbeat-monitor-alert-system.git
+cd heartbeat-monitor-alert-system
 ```
 
-Use meaningful incremental commits instead of one giant upload.
+Replace `YOUR_USERNAME` with your GitHub username.
 
-## 19. Suggested Repository Metadata
+---
 
-**Repository name**
+# ⚙️ Arduino Configuration
+
+Select:
 
 ```text
-Heartbeat-Monitor-Alert-Embedded-System
+Board:
+Arduino UNO
 ```
 
-**Description**
+Set the Serial Monitor to:
 
 ```text
-Embedded systems-based heartbeat monitoring prototype with BPM calculation, display output, and threshold-based alerts using Arduino.
+115200 baud
 ```
 
-**Topics**
+Real hardware firmware:
 
 ```text
-embedded-systems
-arduino
-esp32
-pulse-sensor
-heartbeat-monitor
-biomedical
-embedded-c
-sensors
-lcd
-automation
+arduino_code/heartbeat_monitor_real.ino
 ```
 
-## 20. Limitations
+Wokwi firmware:
 
-- Hobby-grade pulse sensing is approximate.
-- Motion artifacts can produce false detections.
-- The basic algorithm is not a clinical-grade ECG/PPG processing pipeline.
-- Demonstration thresholds are not medical thresholds.
-- Wokwi simulation does not reproduce the complete physical optical sensor behavior.
-- No clinical validation has been performed.
+```text
+simulation/heartbeat_monitor_wokwi.ino
+```
 
-## 21. Future Improvements
+---
 
-- MAX30102 optical sensor
-- ESP32
-- OLED display
-- BLE/Wi-Fi connectivity
-- Cloud dashboard
-- Event logging
-- SD-card storage
-- Better digital filtering
-- Adaptive peak detection
-- Signal-quality index
-- Watchdog/error recovery
-- Battery operation
-- Enclosure
-- Formal validation against a reference device
+# ▶️ Wokwi Setup
 
-## 22. Learning Outcomes
+Open the project in Wokwi and verify:
 
-This project demonstrates practical understanding of:
+```text
+diagram.json
+```
 
-- Microcontroller programming
-- Embedded C/Arduino programming
-- ADC-based sensor acquisition
-- Sampling
-- Filtering
-- Peak detection
-- Timing using `millis()`
-- BPM computation
-- Moving averages
-- GPIO control
-- LCD interfacing
-- Serial debugging
-- Alert-state design
-- Hardware/software integration
-- Simulation-based testing
-- Engineering documentation
+Then start the simulation.
 
-## 23. Interview Summary
+Adjust the potentiometer to change the simulated BPM.
 
-A strong one-line explanation:
+Observe:
 
-> "I built an Arduino-based embedded heartbeat-monitoring prototype that acquires a pulse signal, detects beat-to-beat intervals, calculates and smooths BPM, displays the result on a 16x2 LCD, and generates configurable educational alerts using LEDs and a buzzer."
+* BPM changes
+* State transitions
+* LCD output
+* OLED output
+* LED behavior
+* Buzzer behavior
+* Serial diagnostics
 
-## 24. Author
+---
 
-**Student Embedded Systems Project**
+# 🛠️ Configuration
 
-Replace this section with your name, college, LinkedIn, and GitHub profile before publishing.
+| Parameter        | Purpose               | Default |
+| ---------------- | --------------------- | ------- |
+| `MIN_BPM`        | Minimum simulated BPM | 40      |
+| `MAX_BPM`        | Maximum simulated BPM | 140     |
+| `LOW_THRESHOLD`  | Low alert boundary    | 50      |
+| `HIGH_THRESHOLD` | High alert boundary   | 100     |
+| `LCD_ADDRESS`    | LCD I2C address       | 0x27    |
+| `OLED_ADDRESS`   | OLED I2C address      | 0x3C    |
+| `BUZZER_PIN`     | Buzzer GPIO           | D8      |
+| `GREEN_LED_PIN`  | Green LED GPIO        | D9      |
+| `RED_LED_PIN`    | Red LED GPIO          | D10     |
+| `POT_PIN`        | Analog input          | A0      |
+
+---
+
+# 📁 Repository Structure
+
+```text
+heartbeat-monitor-alert-system/
+│
+├── src/
+│   ├── README.md
+│   │
+│   ├── main/
+│   │   └── main.ino
+│   │
+│   ├── bpm/
+│   │   ├── bpm.cpp
+│   │   └── bpm.h
+│   │
+│   ├── input/
+│   │   ├── input.cpp
+│   │   └── input.h
+│   │
+│   ├── alerts/
+│   │   ├── alerts.cpp
+│   │   └── alerts.h
+│   │
+│   ├── display/
+│   │   ├── display.cpp
+│   │   └── display.h
+│   │
+│   ├── diagnostics/
+│   │   ├── diagnostics.cpp
+│   │   └── diagnostics.h
+│   │
+│   └── system/
+│       ├── state_machine.cpp
+│       └── state_machine.h
+│
+├── arduino_code/
+│   └── heartbeat_monitor_real.ino
+│
+├── simulation/
+│   └── heartbeat_monitor_wokwi.ino
+│
+├── circuit_diagram/
+│   └── wiring.md
+│
+├── data/
+│   └── sample_bpm.csv
+│
+├── outputs/
+│   └── serial_output.txt
+│
+├── screenshots/
+│   ├── circuit.png
+│   ├── normal_state.png
+│   ├── low_alert.png
+│   └── high_alert.png
+│
+├── reports/
+│   └── testing.md
+│
+├── docs/
+│   ├── development_log.md
+│   ├── architecture.md
+│   ├── firmware_design.md
+│   └── interview_questions.md
+│
+├── diagram.json
+├── README.md
+├── .gitignore
+└── LICENSE
+```
+
+---
+
+# 📈 Future Improvements
+
+## 🔌 Hardware
+
+* Replace potentiometer with a real pulse sensor
+* Add signal-conditioning circuitry
+* Improve power management
+* Add dedicated sensor interface
+
+## ⚙️ Firmware
+
+* Digital filtering
+* Peak detection
+* Refractory-period handling
+* Signal-quality detection
+* Sensor fault detection
+* Watchdog timer
+* Automated unit testing
+* Hardware-in-the-loop testing
+
+## 📊 Data
+
+* Historical BPM logging
+* EEPROM/SD-card storage
+* Timestamped event logging
+* Statistical analysis
+
+## 🌐 Connectivity
+
+Potential future migration to:
+
+```text
+ESP32
+```
+
+with potential:
+
+```text
+Wi-Fi
+Bluetooth
+MQTT
+Web Dashboard
+```
+
+---
+
+# ⚠️ Current Limitations
+
+This project currently has the following limitations:
+
+* 🫀 The potentiometer simulates BPM instead of measuring a real heartbeat.
+* No physiological pulse waveform is acquired.
+* No ECG signal processing is implemented.
+* No medical-grade sensor validation is implemented.
+* No wireless communication is currently implemented.
+* No cloud backend is currently implemented.
+* No encrypted data storage is implemented.
+* Alert thresholds are educational software thresholds.
+* Wokwi simulation does not represent real physiological sensor behavior.
+
+---
+
+# 🧭 Engineering Roadmap
+
+```text
+                    CURRENT
+                       │
+                       ▼
+             Potentiometer Input
+                       │
+                       ▼
+                Arduino UNO
+                       │
+              ┌────────┴────────┐
+              ▼                 ▼
+          BPM Engine       State Machine
+              │                 │
+              └────────┬────────┘
+                       ▼
+             LCD / OLED / Alerts
+                       │
+                       ▼
+                 Wokwi Testing
+                       │
+                       ▼
+                    NEXT
+                       │
+                       ▼
+                Real Pulse Sensor
+                       │
+                       ▼
+             Signal Conditioning
+                       │
+                       ▼
+             Filtering + Peak Detection
+                       │
+                       ▼
+                Reliable BPM
+                       │
+                       ▼
+                     ESP32
+                       │
+                ┌──────┴──────┐
+                ▼             ▼
+              Wi-Fi          MQTT
+                │             │
+                └──────┬──────┘
+                       ▼
+                 Web Dashboard
+```
+
+---
+
+# 🏆 What This Project Demonstrates
+
+This project is designed to demonstrate more than basic Arduino component interfacing.
+
+### Embedded Engineering
+
+* ADC acquisition
+* GPIO control
+* I2C communication
+* UART diagnostics
+* Timing management
+* Peripheral integration
+
+### Firmware Engineering
+
+* Modular C/C++ design
+* State-machine implementation
+* Non-blocking scheduling
+* Input processing
+* Error handling
+* Debugging
+
+### Engineering Validation
+
+* Boundary testing
+* Simulation-based testing
+* I2C verification
+* Reproducible test data
+* State-transition validation
+
+### Software Engineering
+
+* Git version control
+* Structured repository organization
+* Technical documentation
+* Separation of concerns
+* Maintainable architecture
+
+---
+
+# ⚠️ Safety Disclaimer
+
+> 🩺 **This project is an educational embedded-systems prototype and is NOT a medical device.**
+
+It must not be used for:
+
+* Medical diagnosis
+* Patient monitoring
+* Emergency decisions
+* Clinical measurements
+* Treatment decisions
+
+A real medical monitoring product would require appropriate hardware validation, software validation, safety engineering, clinical evaluation, testing, and regulatory approval.
+
+---
+
+# 👨‍💻 Author
+
+**SUJAL KUMAR SHAW**
+
+B.Tech — Electronics & Communication Engineering
+
+Interested in:
+
+**Embedded Systems • Firmware • IoT • Electronics • C/C++ • Hardware/Software Integration**
+
+---
+
+# ⭐ If You Find This Project Useful
+
+If this project helped you understand embedded firmware architecture, ADC processing, I2C communication, state machines, or Wokwi simulation, consider giving the repository a ⭐.
+
+**Built to learn. Engineered to demonstrate. 🚀**
