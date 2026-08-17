@@ -5,8 +5,7 @@
 
 The system follows a layered embedded architecture.
 
-```text
-                                           ┌─────────────────┐
+```text                  ┌─────────────────┐
                          │  Potentiometer  │
                          │  Simulated BPM  │
                          └────────┬────────┘
