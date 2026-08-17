@@ -1,0 +1,22 @@
+# Arduino / build artifacts
+build/
+*.hex
+*.elf
+*.eep
+*.map
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.log
+
+# Keep generated evidence intentionally
+# screenshots/
+# outputs/

@@ -1,0 +1,82 @@
+================================================
+       HEARTBEAT MONITOR
+================================================
+
+Educational prototype
+NOT a medical device
+
+I2C LCD  : 0x27
+I2C OLED : 0x3C
+
+Potentiometer -> simulated BPM
+Range: 40 - 140 BPM
+
+LOW    < 50
+NORMAL 50 - 100
+HIGH   > 100
+
+SYSTEM READY
+
+
+========== STATUS ==========
+ADC       : 0
+Set BPM   : 40
+BPM       : 0
+Interval  : 0 ms
+State     : WAITING
+Green LED : OFF
+Red LED   : OFF
+Buzzer    : OFF
+============================
+
+BEAT | Interval=1500 ms | BPM=40 | Filtered=40
+
+========== STATUS ==========
+ADC       : 0
+Set BPM   : 40
+BPM       : 40
+Interval  : 1500 ms
+State     : LOW ALERT
+Green LED : OFF
+Red LED   : ON
+Buzzer    : OFF
+============================
+
+BEAT | Interval=909 ms | BPM=66 | Filtered=87
+
+========== STATUS ==========
+ADC       : 269
+Set BPM   : 66
+BPM       : 87
+Interval  : 909 ms
+State     : NORMAL
+Green LED : ON
+Red LED   : OFF
+Buzzer    : OFF
+============================
+
+BEAT | Interval=600 ms | BPM=100 | Filtered=97
+
+========== STATUS ==========
+ADC       : 856
+Set BPM   : 123
+BPM       : 97
+Interval  : 600 ms
+State     : NORMAL
+Green LED : ON
+Red LED   : OFF
+Buzzer    : OFF
+============================
+
+BEAT | Interval=454 ms | BPM=132 | Filtered=111
+
+========== STATUS ==========
+ADC       : 943
+Set BPM   : 132
+BPM       : 111
+Interval  : 460 ms
+State     : HIGH ALERT
+Green LED : OFF
+Red LED   : ON
+Buzzer    : OFF
+============================
